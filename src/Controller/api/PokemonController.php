@@ -17,14 +17,14 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/pokemon', name: 'api_pokemon_')]
 class PokemonController extends AbstractController
 {
-    // 1. GET ALL + RECHERCHE (?q=...)
+    // GET ALL + RECHERCHE
     #[Route('/', name: 'index', methods: ['GET'])]
     public function index(Request $request, PokemonRepository $repo): JsonResponse
     {
         $search = $request->query->get('q');
 
         if ($search) {
-            // Recherche par nom (insensible à la casse selon la collation BDD)
+            // Recherche par nom
             $pokemons = $repo->createQueryBuilder('p')
                 ->where('p.name LIKE :term')
                 ->setParameter('term', '%' . $search . '%')
@@ -39,7 +39,7 @@ class PokemonController extends AbstractController
         return $this->json($tab);
     }
 
-    // 2. GET ONE (/{id})
+    // GET ONE (/{id})
     #[Route('/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id, PokemonRepository $repo): JsonResponse
     {
@@ -52,7 +52,7 @@ class PokemonController extends AbstractController
         return $this->json($this->serializePokemon($pokemon));
     }
 
-    // 3. CREATE (POST /)
+    // CREATE (POST /)
     #[Route('/', name: 'create', methods: ['POST'])]
     public function create(
         Request $request,
@@ -77,11 +77,10 @@ class PokemonController extends AbstractController
         $em->persist($pokemon);
         $em->flush();
 
-        // Ton front attend l'objet créé avec son nouvel ID
         return $this->json($this->serializePokemon($pokemon), Response::HTTP_CREATED);
     }
 
-    // 4. UPDATE (PUT /{id})
+    // UPDATE (PUT /{id})
     #[Route('/{id}', name: 'update', requirements: ['id' => '\d+'], methods: ['PUT'])]
     public function update(
         int $id,
@@ -104,11 +103,10 @@ class PokemonController extends AbstractController
         $this->hydratePokemon($pokemon, $data, $typeRepo);
         $em->flush();
 
-        // Ton front attend l'objet mis à jour en retour
         return $this->json($this->serializePokemon($pokemon));
     }
 
-    // 5. DELETE (DELETE /{id})
+    // DELETE (DELETE /{id})
     #[Route('/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
     public function delete(
         int $id,
@@ -124,7 +122,6 @@ class PokemonController extends AbstractController
         $em->remove($pokemon);
         $em->flush();
 
-        // Ton front fait `return response.json()`, donc on renvoie un objet JSON vide `{}` avec un code 200
         return $this->json(new \stdClass(), Response::HTTP_OK);
     }
 
@@ -138,13 +135,13 @@ class PokemonController extends AbstractController
         if (isset($data['picture'])) $pokemon->setPicture($data['picture']);
         if (isset($data['level'])) $pokemon->setLevel((int) $data['level']);
 
-        // Gestion des types (ex: ["Feu", "Vol"])
+        // Gestion des types
         if (isset($data['types']) && is_array($data['types'])) {
-            // On vide les anciens types
+            // vide les anciens types
             foreach ($pokemon->getTypes() as $existingType) {
                 $pokemon->removeType($existingType);
             }
-            // On associe les nouveaux types trouvés en BDD par leur label
+            // Association types avec label
             foreach ($data['types'] as $typeLabel) {
                 $typeEntity = $typeRepo->findOneBy(['label' => $typeLabel]);
                 if ($typeEntity) {
